@@ -181,11 +181,16 @@ public class CallbackBridge {
         // This really needs to be rewritten to get the MotionEvent itself...oh well
         if (aKey != -1) {
             if (isDown) {
+                if ((sMouseButtonState & aKey) != 0) {
+                    sMouseButtonState &= ~aKey;
+                    SDLActivity.onNativeMouse(sMouseButtonState, MotionEvent.ACTION_UP, mouseX, mouseY, false);
+                }
                 sMouseButtonState |= aKey;
-            } else {
+                SDLActivity.onNativeMouse(sMouseButtonState, MotionEvent.ACTION_DOWN, mouseX, mouseY, false);
+            } else if ((sMouseButtonState & aKey) != 0) {
                 sMouseButtonState &= ~aKey;
+                SDLActivity.onNativeMouse(sMouseButtonState, MotionEvent.ACTION_UP, mouseX, mouseY, false);
             }
-            SDLActivity.onNativeMouse(sMouseButtonState, isDown ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, mouseX, mouseY, false);
         }
     }
 
