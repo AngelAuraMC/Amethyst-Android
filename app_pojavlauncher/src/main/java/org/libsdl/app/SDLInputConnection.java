@@ -12,7 +12,7 @@ import android.view.*;
 import android.view.inputmethod.BaseInputConnection;
 import android.widget.EditText;
 
-class SDLInputConnection extends BaseInputConnection
+public class SDLInputConnection extends BaseInputConnection
 {
     protected EditText mEditText;
     protected String mCommittedText = "";
@@ -48,9 +48,16 @@ class SDLInputConnection extends BaseInputConnection
 //        }
 //
 //        return super.sendKeyEvent(event);
-        if(KeyEvent.ACTION_DOWN == event.getAction()){
+        if (KeyEvent.ACTION_DOWN == event.getAction()) {
             SDLActivity.onNativeKeyDown(event.getKeyCode());
-        } else SDLActivity.onNativeKeyUp(event.getKeyCode());
+            int unicodeChar = event.getUnicodeChar();
+            if (unicodeChar != 0 && !Character.isISOControl(unicodeChar)
+                    && !(event.isCtrlPressed() && !event.isAltPressed())) {
+                SDLInputConnection.nativeCommitText(String.valueOf((char) unicodeChar), 1);
+            }
+        } else if (KeyEvent.ACTION_UP == event.getAction()) {
+            SDLActivity.onNativeKeyUp(event.getKeyCode());
+        }
         return true;
     }
 

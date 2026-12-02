@@ -15,6 +15,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLInputConnection;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
@@ -92,9 +93,17 @@ public class CallbackBridge {
             nativeSendChar(keychar);
         }
         if (!MinecraftGLSurface.sdlEnabled) return;
-        if(isDown){
-            SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
-        } else SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+        if (isDown) {
+            if (keycode > 0) {
+                SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+            }
+            if (keychar != '\0' && !Character.isISOControl(keychar)
+                    && (modifiers & (LwjglGlfwKeycode.GLFW_MOD_CONTROL | LwjglGlfwKeycode.GLFW_MOD_ALT)) != LwjglGlfwKeycode.GLFW_MOD_CONTROL) {
+                SDLInputConnection.nativeCommitText(String.valueOf(keychar), 1);
+            }
+        } else if (keycode > 0) {
+            SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+        }
         // If not in GUI and pressed a hotbar key, update HotbarView's last index for gesture
         // detection. This is still faulty but should be less so.
         if (isGrabbing()){
@@ -113,6 +122,9 @@ public class CallbackBridge {
         if (!MinecraftGLSurface.sdlEnabled) return;
         SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
         SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
+        if (!Character.isISOControl(keychar)) {
+            SDLInputConnection.nativeCommitText(String.valueOf(keychar), 1);
+        }
     }
 
     public static void sendKeyPress(int keyCode, int modifiers, boolean status) {

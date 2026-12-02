@@ -343,7 +343,9 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
 
         //Filtering useless events by order of probability
         int eventKeycode = event.getKeyCode();
-        if(eventKeycode == KeyEvent.KEYCODE_UNKNOWN) return true;
+        // Non-US physical keyboards can report characters without a dedicated Android keycode
+        // (e.g. umlauts) as KEYCODE_UNKNOWN while still providing a valid Unicode char.
+        if (eventKeycode == KeyEvent.KEYCODE_UNKNOWN && event.getUnicodeChar() == 0) return true;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_UP) return false;
         if(event.getRepeatCount() != 0) return true;
@@ -397,6 +399,23 @@ public class MinecraftGLSurface extends View implements GrabListener, DirectGame
         int index = EfficientAndroidLWJGLKeycode.getIndexByKey(eventKeycode);
         if(EfficientAndroidLWJGLKeycode.containsIndex(index)) {
             EfficientAndroidLWJGLKeycode.execKey(event, index);
+            return true;
+        }
+
+        int unicodeChar = event.getUnicodeChar();
+        if (unicodeChar != 0) {
+            CallbackBridge.holdingAlt = event.isAltPressed();
+            // Match EfficientAndroidLWJGLKeycode.execKey(): these fields store lock toggle states, not key hold.
+            CallbackBridge.holdingCapslock = event.isCapsLockOn();
+            CallbackBridge.holdingCtrl = event.isCtrlPressed();
+            CallbackBridge.holdingNumlock = event.isNumLockOn();
+            CallbackBridge.holdingShift = event.isShiftPressed();
+            CallbackBridge.sendKeycode(
+                    0,
+                    (char) unicodeChar,
+                    event.getScanCode(),
+                    CallbackBridge.getCurrentMods(),
+                    action == KeyEvent.ACTION_DOWN);
             return true;
         }
 
