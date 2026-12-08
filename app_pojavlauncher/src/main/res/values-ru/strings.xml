@@ -36,7 +36,7 @@
     <string name="mcl_setting_title_use_surface_view">Альтернативный визуализатор</string>
     <string name="mcl_setting_subtitle_use_surface_view">Может помочь в случаях, когда производительность ограничена медленным ГП.</string>
     <string name="mcl_setting_title_ignore_notch">Полноэкранный режим</string>
-    <string name="mcl_setting_subtitle_ignore_notch">Игнорирует вырез под фронтальную камеру и расширяет экран под неё.\nДаёт большее погружение в игру.</string>
+    <string name="mcl_setting_subtitle_ignore_notch">Игнорирует вырез под фронтальную камеру, и расширяет экран под неё.\nДаёт большее погружение в игру.</string>
     <string name="mcl_setting_title_resolution_scaler">Уменьшение разрешения</string>
     <string name="mcl_setting_subtitle_resolution_scaler">Позволяет уменьшить разрешение игры. Максимальное разрешение — 100%.</string>
     <string name="mcl_setting_title_longpresstrigger">Длительность удерживания</string>
@@ -53,7 +53,9 @@
     <string name="mcl_setting_renderer_gles2_4">Holy GL4ES - (только 1.21.4&lt;, быстро)</string>
     <string name="mcl_setting_renderer_ng_gl4es">Krypton Wrapper - (все версии, быстро)</string>
     <string name="mcl_setting_renderer_vulkan_kopper_zink">Kopper Zink (Vulkan) - (все версии, среднее быстродействие)</string>
-    <string name="mcl_setting_renderer_ltw">LTW (OpenGL ES 3; 1.17 и выше)</string>
+    <string name="mcl_setting_renderer_vulkan_zink">Zink (Vulkan) - (все версии, средний)</string>
+    <string name="mcl_setting_renderer_mobileglues">SFPEW/MobileGlues (OpenGL ES) - (все версии, быстро)</string>
+    <string name="mcl_setting_renderer_ltw">LTW (OpenGL ES 3) - только 1.17+</string>
     <string name="mcl_setting_veroption_release">Релизы</string>
     <string name="mcl_setting_veroption_snapshot">Снапшот</string>
     <string name="mcl_setting_veroption_oldalpha">Старые альфа</string>
@@ -79,7 +81,7 @@
     <string name="mcn_exit_title">Произошёл собой приложения/игры с кодом %d. Проверьте latestlog.txt, чтобы получить больше информации.</string>
     <string name="mcn_signal_title">Произошло аварийное завершение игры с сигналом %d. Проверьте latestlog.txt, чтобы получить больше информации.</string>
     <string name="mcn_exit_confirm">Вы уверены, что хотите принудительно завершить игру?</string>
-    <string name="mcn_check_fail_vulkan_support">Визуализатор Zink (Vulkan) не поддерживается на вашем устройстве.</string>
+    <string name="mcn_check_fail_vulkan_support">Визуализатор Zink (Vulkan) не поддерживается на вашем устройстве!</string>
     <!-- MainActivity: Control buttons -->
     <string name="control_chat">Чат</string>
     <string name="control_debug">Отладка</string>
@@ -106,7 +108,7 @@
     <string name="import_control_label">Импортирование управления</string>
     <string name="import_control_invalid_file">Недопустимый или повреждённый файл</string>
     <string name="import_control_import_button">импортировать раскладку</string>
-    <string name="import_control_verifying_file">Идёт проверка файла. Подождите и попробуйте еще раз.</string>
+    <string name="import_control_verifying_file">Идёт проверка файла. Подождите и попробуйте еще раз…</string>
     <string name="import_control_invalid_name">Недопустимое имя файла или файл с таким именем уже существует</string>
     <string name="import_control_done">Импортирование завершено</string>
     <!--
@@ -137,16 +139,18 @@
     <string name="dl_library_sha_fail">Библиотека %s повреждена и будет загружена повторно</string>
     <string name="dl_library_sha_unknown">Библиотеку %s не удалось проверить; допустим, она в порядке</string>
     <string name="dl_library_sha_pass">Библиотека %s проверена и готова к использованию</string>
-    <string name="mcl_gamepad_SDL">Включить SDL бэк-энд для контроллера</string>
-    <string name="mcl_gamepad_SDL_subtitle">Включает SDL бэк-энд. Имеет улучшенную поддержку модов. Использует на GLFW не включено.</string>
+    <string name="mcl_gamepad_SDL">Включить SDL бэкенд для контроллера</string>
+    <string name="mcl_gamepad_SDL_subtitle">Включает SDL бэкенд. Имеет улучшенную поддержку модов. Использует на GLFW не включено.</string>
     <string name="mcl_disable_gestures">Отключить жесты</string>
     <string name="mcl_disable_gestures_subtitle">Переключение жестов размещения/разрушения блока при касании/удерживании экрана.</string>
     <string name="mcl_disable_swap_hand">Отключить смену руки по двойному касанию</string>
     <string name="mcl_disable_swap_hand_subtitle">Отключает перемещение предмета во вторую руку при двойном касании по нему в панели инструментов.</string>
     <string name="mcl_setting_title_mousespeed">Скорость указателя</string>
-    <string name="mcl_setting_subtitle_mousespeed">Изменить скорость указателя виртуальный мыши.</string>
+    <string name="mcl_setting_subtitle_mousespeed">Изменить скорость указателя виртуальной мыши.</string>
     <string name="mcl_setting_title_grab_mouse">Использовать виртуальный курсор</string>
     <string name="mcl_setting_subtitle_grab_mouse">Не дает курсору выйти за пределы игры. Предотвращает нажатие кнопок мыши на сенсорном экране.</string>
+    <string name="mcl_setting_title_keyboard_panning">Перемещение окна клавиатурой</string>
+    <string name="mcl_setting_subtitle_keyboard_panning">Перемещает окно выше при открытии клавиатуры.</string>
     <string name="customctrl_passthru">Пропускать касание в игру</string>
     <string name="customctrl_swipeable">Пролистываемый</string>
     <string name="customctrl_forward_lock">Блокировка движения вперёд</string>
@@ -180,7 +184,7 @@
     <string name="preference_java_description">Среды выполнения Java, аргументы JVM, выделение памяти и безопасность</string>
     <string name="preference_misc_title">Другие настройки</string>
     <string name="preference_misc_description">Список версий и проверка библиотек</string>
-    <string name="preference_experimental_description">Используйте эти функции с осторожностью; поддержка не предоставляется.</string>
+    <string name="preference_experimental_description">Используйте эти функции с осторожностью; поддержка не предоставляется</string>
     <string name="preference_sustained_performance_title">Режим стабилизации производительности</string>
     <string name="preference_sustained_performance_description">Уменьшает перегрев устройства за счёт ограничения максимальной производительности.</string>
     <string name="preference_force_vsync_title">Принудительная вертикальная синхронизация</string>
@@ -215,14 +219,14 @@
     <string name="default_control">Раскладка управления</string>
     <string name="progresslayout_tasks_in_progress">Выполняется задач: %d</string>
     <string name="notification_terminate">Завершить</string>
-    <string name="notification_game_runs">Игра запущена</string>
+    <string name="notification_game_runs">Игра запущена!</string>
     <string name="folder_dialog_create">Создать</string>
     <string name="folder_dialog_insert_name">Введите название папки</string>
     <string name="folder_fragment_create">Создать папку</string>
     <string name="folder_fragment_select">Выбрать папку</string>
     <string name="main_login_done">Вход выполнен</string>
     <string name="main_add_account">Добавить учётную запись</string>
-    <string name="tasks_ongoing">Производится подготовка, подождите…</string>
+    <string name="tasks_ongoing">Производится подготовка, подождите</string>
     <string name="no_saved_accounts">Нет сохранённых учётных записей</string>
     <string name="mc_download_failed">Не удалось загрузить Minecraft! Это может возникать из-за медленного интернет-соединения или ошибок в размещении файлов.</string>
     <string name="xerr_unknown">Неизвестная ошибка API Xbox Live %d</string>
@@ -239,7 +243,7 @@
     <string name="preference_gyro_sample_rate_title">Интервал опроса гироскопа</string>
     <string name="preference_gyro_sample_rate_description">Увеличьте, если управление наклоном снижает производительность.</string>
     <string name="microsoft_login_retry_later">Слишком много запросов, попробуйте ещё раз позже.</string>
-    <string name="storage_required">PojavLauncher требует подключения к внешнему хранилищу. Переподключите его и перезапустите приложение.</string>
+    <string name="storage_required">PojavLauncher требует подключения к внешнему хранилищу. Подключите его ещё раз и перезапустите приложение.</string>
     <string name="mcl_setting_title_buttonallcaps">Заглавные буквы на кнопках</string>
     <string name="mcl_setting_subtitle_buttonallcaps">Отключите, если хотите использовать строчные буквы в своей раскладке управления.</string>
     <string name="create_profile">Создать новый профиль</string>
@@ -424,6 +428,7 @@
     <string name="error_vanilla_json_corrupt">Ванильный json возможно поврежден. Пожалуйста, отправьте сообщение об ошибке на github или discord.</string>
     <string name="preference_ask_for_microphone_title">Разрешить Микрофон</string>
     <string name="preference_ask_for_microphone_description">Нажмите, чтобы запросить разрешие для микрофона, нужно для модов как Simple Voice Chat.</string>
+    <string name="mcl_gamepad_forcedSDL_subtitle">Если в 26.3-snapshot-4 и выше моды для контроллеров функционируют неправильно, это может исправить.</string>
     <string name="mcl_gamepad_forcedSDL">Принудительно запустить обработку SDL</string>
     <string name="preference_category_SDL_settings">Настройки SDL</string>
     <string name="oldL4JFound">Вы используете версию Legacy4J без исправлений для Android! Для получения наилучших результатов вам потребуется вручную включить SDL в настройках контроллера!</string>
@@ -445,4 +450,18 @@
     <string name="global_download">Скачать</string>
     <string name="multirt_no_internet">Ошибка скачивания, проверьте интернет-соединение.</string>
     <string name="global_installing">Установка…</string>
+    <string name="error_key_unsupported">Ошибка! Клавиша присвоенная данной кнопке недействительна. Вы пытаетесь обновить?</string>
+    <string name="error_invalid_value">Ошибка! Неверное значение!</string>
+    <string name="minecraft_no_username_set">Ваше имя пользователя Minecraft не установлено! Вы должны установить его на сайте Minecraft, прежде чем сможете войти!</string>
+    <string name="create_lwjgl3ify_profile">Создать профиль LWJGL3ify</string>
+    <string name="select_lwjgl3ify_version">Выбрать версию LWJGL3ify</string>
+    <string name="lwjgl3ify_installer_available_versions">Поддерживаемые версии LWJGL3ify</string>
+    <string name="lwjgl3ify_installer_broken_versions">Сломанные версии LWJGL3ify (SDL)</string>
+    <string name="new_default_controls">Новая раскладка по умолчанию извлечена в new_default.json. Попробуйте её!</string>
+    <string name="import_modpack_start">Импорт модпака…</string>
+    <string name="import_modpack_hash">Хеширование файла модпака… (%s MB/ %s MB)</string>
+    <string name="import_modpack_json">Чтение информации о модпаке…</string>
+    <string name="import_modpack_copy">Копирование файла модпака в кэш… (%s MB/ %s MB)</string>
+    <string name="angelica_found_sfpew_notice">Обнаружен мод Angelica, Simple FPE Wrapper не требуется</string>
+    <string name="use_angle_checkbox">Использовать ANGLE</string>
 </resources>
