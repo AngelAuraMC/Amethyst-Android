@@ -13,5 +13,6 @@ typedef bytehook_stub_t (*bytehook_hook_all_t)(const char *callee_path_name, con
 void create_chmod_hooks(bytehook_hook_all_t bytehook_hook_all_p);
 void create_sdl_hooks(bytehook_hook_all_t bytehook_hook_all_p);
 void create_dlopen_hooks(bytehook_hook_all_t bytehook_hook_all_p);
+void *sdl_mesa_resolve(const char *name, void *resolved);
 
 #endif //POJAVLAUNCHER_NATIVE_HOOKS_H

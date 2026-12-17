@@ -1102,10 +1102,10 @@ public class GLFW
                 System.getenv("POJAV_LOAD_TURNIP").equals("1");
         // These values can be found at headings_array.xml
         String glDriver = System.getenv("AMETHYST_RENDERER");
-        if (turnipLoad && glDriver.equals("vulkan_zink")) {
+        if ((turnipLoad && "mesa_gallium_zink".equals(glDriver)) || "mesa_gallium_freedreno".equals(glDriver)) {
             glMajor = 4;
             glMinor = 6;
-        } else if (glDriver.equals("opengles3_virgl")) {
+        } else if ("mesa_gallium_virgl".equals(glDriver)) {
             glMajor = 4;
             glMinor = 3;
         } else if (glDriver.equals("opengles_mobileglues")) {

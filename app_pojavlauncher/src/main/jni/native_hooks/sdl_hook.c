@@ -4,11 +4,15 @@
 #include "native_hooks.h"
 #include "log.h"
 #include "SDL3/SDL.h"
+#include "ctxbridges/renderer_config.h"
+#include "ctxbridges/virgl_bridge.h"
+#include <EGL/egl.h>
 
 #include <bytehook.h>
 #include <dlfcn.h>
 #include <jni.h>
 #include <stdlib.h>
+#include <string.h>
 #include <pthread.h>
 
 DECL_DLSYM(SDL_InitSubSystem)
@@ -21,8 +25,104 @@ DECL_DLSYM(SDL_SetTextInputArea);
 DECL_DLSYM(SDL_SetError);
 DECL_DLSYM(SDL_GetError);
 
+static SDL_FunctionPointer (*real_load_function)(SDL_SharedObject *, const char *);
+static SDL_FunctionPointer (*real_egl_get_proc)(const char *);
+static bool (*real_init_subsystem)(SDL_InitFlags);
+static EGLBoolean (*mesa_choose_config)(EGLDisplay, const EGLint *, EGLConfig *, EGLint, EGLint *);
+
+static bool prepare_video(SDL_InitFlags flags) {
+    if (!(flags & SDL_INIT_VIDEO)) return true;
+    if (pojavConfigureRenderer() != 0) return false;
+    return !pojav_environ->zink || maybe_load_vulkan() != NULL;
+}
+
+static bool sdl_virgl(void) { return pojavConfigureRenderer() == 0 && pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL; }
+
+static EGLDisplay virgl_get_display(EGLNativeDisplayType display) { return virglEglGetDisplay(); }
+
+static EGLSurface virgl_window_surface(EGLDisplay display, EGLConfig config, EGLNativeWindowType window, const EGLint *attrs) {
+    return virglEglCreateSurface(display, config);
+}
+
+static EGLBoolean virgl_choose_config(EGLDisplay display, const EGLint *attrs, EGLConfig *configs, EGLint size, EGLint *count) {
+    EGLint fixed[128];
+    if (attrs) {
+        int n = 0;
+        while (attrs[n] != EGL_NONE) {
+            if (n >= 126) return EGL_FALSE;
+            fixed[n] = attrs[n];
+            fixed[n + 1] = attrs[n] == EGL_SURFACE_TYPE ? EGL_PBUFFER_BIT : attrs[n + 1];
+            n += 2;
+        }
+        fixed[n] = EGL_NONE;
+        attrs = fixed;
+    }
+    return mesa_choose_config(display, attrs, configs, size, count);
+}
+
+static EGLBoolean virgl_swap_buffers(EGLDisplay display, EGLSurface surface) {
+    return virglEglPresentSurface(display, surface) ? EGL_TRUE : EGL_FALSE;
+}
+
+static EGLBoolean virgl_swap_interval(EGLDisplay display, EGLint interval) {
+    virglEglSwapInterval(interval);
+    return EGL_TRUE;
+}
+
+static void *sdl_egl_resolve(const char *name, void *resolved) {
+    if (!resolved || !sdl_virgl()) return resolved;
+    if (!strcmp(name, "eglGetDisplay")) return (void *)virgl_get_display;
+    if (!strcmp(name, "eglCreateWindowSurface")) return (void *)virgl_window_surface;
+    if (!strcmp(name, "eglSwapBuffers")) return (void *)virgl_swap_buffers;
+    if (!strcmp(name, "eglSwapInterval")) return (void *)virgl_swap_interval;
+    if (!strcmp(name, "eglChooseConfig")) {
+        if (resolved != (void *)virgl_choose_config)
+            mesa_choose_config = (void *)resolved;
+        return (void *)virgl_choose_config;
+    }
+    return resolved;
+}
+
+static SDL_FunctionPointer mesa_load_function(SDL_SharedObject *handle, const char *name) {
+    return (SDL_FunctionPointer)sdl_egl_resolve(name, (void *)real_load_function(handle, name));
+}
+
+static SDL_FunctionPointer mesa_egl_get_proc(const char *name) {
+    return (SDL_FunctionPointer)sdl_egl_resolve(name, (void *)real_egl_get_proc(name));
+}
+
+static bool mesa_init_subsystem(SDL_InitFlags flags) {
+    return prepare_video(flags) && real_init_subsystem(flags);
+}
+
+// LWJGL resolves SDL entry points with dlsym; SDL itself calls SDL_LoadFunction via PLT.
+void *sdl_mesa_resolve(const char *name, void *resolved) {
+    if (!resolved) return NULL;
+
+    if (!strcmp(name, "SDL_InitSubSystem") && resolved != (void *)mesa_init_subsystem) {
+        real_init_subsystem = (void *)resolved;
+        return (void *)mesa_init_subsystem;
+    }
+    if (!strcmp(name, "SDL_LoadFunction") && resolved != (void *)mesa_load_function) {
+        real_load_function = (void *)resolved;
+        return (void *)mesa_load_function;
+    }
+    if (!strcmp(name, "SDL_EGL_GetProcAddress") && resolved != (void *)mesa_egl_get_proc) {
+        real_egl_get_proc = (void *)resolved;
+        return (void *)mesa_egl_get_proc;
+    }
+    return resolved;
+}
+
+static SDL_FunctionPointer custom_SDL_LoadFunction_Func(SDL_SharedObject *handle, const char *name) {
+    SDL_FunctionPointer result = BYTEHOOK_CALL_PREV(custom_SDL_LoadFunction_Func, __typeof__(&SDL_LoadFunction), handle, name);
+    BYTEHOOK_POP_STACK();
+    return (SDL_FunctionPointer)sdl_egl_resolve(name, (void *)result);
+}
+
 
 static bool custom_SDL_InitSubSystem_Func(SDL_InitFlags flags) {
+    if (!prepare_video(flags)) return false;
     // Call notifyLauncher on SDL_InitSubSystem, this sets up all the JNI stuff needed by SDL.
     TRY_ATTACH_ENV(dvm_env, pojav_environ->dalvikJavaVMPtr, "SDL_InitSubSystem failed!",
             SET_DLSYM_PTR(dlopen("libSDL3.so", RTLD_NOLOAD), SDL_SetError);
@@ -379,6 +479,7 @@ custom_SDL_CloseGamepad_Func(SDL_Gamepad *gamepad)
 }
 
 void create_sdl_hooks(bytehook_hook_all_t bytehook_hook_all_p) {
+    bytehook_hook_all_p(NULL, "SDL_LoadFunction", &custom_SDL_LoadFunction_Func, NULL, NULL);
     // Don't set callee_path_name to anything besides NULL or else it won't be able to find the symbol
     bytehook_stub_t stub_SDL_InitSubSystem = bytehook_hook_all_p(NULL, "SDL_InitSubSystem", &custom_SDL_InitSubSystem_Func, NULL, NULL);
     bytehook_stub_t stub_SDL_OpenJoystick = bytehook_hook_all_p(NULL, "SDL_OpenJoystick", &custom_SDL_OpenJoystick_Func, NULL, NULL);

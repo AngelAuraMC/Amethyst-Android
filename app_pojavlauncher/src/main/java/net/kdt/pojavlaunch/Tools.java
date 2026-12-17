@@ -1497,8 +1497,8 @@ public final class Tools {
 
     public static int getDisplayFriendlyRes(int displaySideRes, float scaling){
         displaySideRes *= scaling;
-        if(displaySideRes % 2 != 0) displaySideRes --;
-        return displaySideRes;
+        // Freedreno's GMEM transfers require padding to four rows in imported framebuffers.
+        return Math.max(4, displaySideRes - displaySideRes % 4);
     }
 
     public static String getFileName(Context ctx, Uri uri) {
@@ -1756,8 +1756,9 @@ public final class Tools {
         String[] defaultRenderers = resources.getStringArray(R.array.renderer_values);
         String[] defaultRendererNames = resources.getStringArray(R.array.renderer);
         boolean deviceHasVulkan = checkVulkanSupport(context.getPackageManager());
-        // Zink is now also optional because it sucks
-        boolean deviceHasOSMesaZinkBinary = new File(Tools.NATIVE_LIB_DIR, "libOSMesa.so").exists();
+        boolean appHasMesa = new File(NATIVE_LIB_DIR, "libEGL_mesa.so").isFile() && new File(NATIVE_LIB_DIR, "libgallium_dri.so").isFile();
+        boolean appHasVirgl = new File(NATIVE_LIB_DIR, "libvirgl_test_server.so").isFile() && new File(NATIVE_LIB_DIR, "libvirglrenderer.so").isFile();
+        boolean deviceHasAdreno = GLInfoUtils.getGlInfo().isAdreno();
         boolean deviceHasOpenGLES3 = JREUtils.getDetectedVersion() >= 3;
         // LTW is an optional proprietary dependency
         boolean appHasLtw = new File(Tools.NATIVE_LIB_DIR, "libltw.so").exists();
@@ -1766,8 +1767,10 @@ public final class Tools {
         List<String> rendererNames = new ArrayList<>(defaultRendererNames.length);
         for(int i = 0; i < defaultRenderers.length; i++) {
             String rendererId = defaultRenderers[i];
-            if(rendererId.contains("vulkan") && !deviceHasVulkan) continue;
-            if(rendererId.contains("vulkan_zink") && !deviceHasOSMesaZinkBinary) continue;
+            if(rendererId.startsWith("mesa_gallium_") && !appHasMesa) continue;
+            if(rendererId.equals("mesa_gallium_zink") && !deviceHasVulkan) continue;
+            if(rendererId.equals("mesa_gallium_virgl") && (!deviceHasOpenGLES3 || !appHasVirgl)) continue;
+            if(rendererId.equals("mesa_gallium_freedreno") && !deviceHasAdreno) continue;
             if(rendererId.contains("ltw") && (!deviceHasOpenGLES3 || !appHasLtw)) continue;
             if(rendererId.contains("opengles2") && (!deviceHasOpenGLES3 || !appHasKw)) continue;
             rendererIds.add(rendererId);

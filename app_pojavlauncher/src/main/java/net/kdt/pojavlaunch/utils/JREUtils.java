@@ -255,14 +255,29 @@ public class JREUtils {
                 // MobileGL(ues) adds GPU specific fixes which SFPEW needs.
                 Tools.useSFPEW = false;
             }
-            if (LOCAL_RENDERER.equals("opengles3_desktopgl_zink_kopper")){
+            if (LOCAL_RENDERER.startsWith("mesa_gallium_")) {
                 envMap.put("POJAVEXEC_EGL", "libEGL_mesa.so"); // Use Mesa EGL
-                if (Tools.shouldUseUBWC()) envMap.put("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1"); // Turnip fix for OneUI rendering issues
-            }
-            if (LOCAL_RENDERER.toLowerCase().contains("zink")){
-                // This is sketch but it fixes a lot of things, if it causes problems we can just undo it.
-                envMap.put("MESA_GL_VERSION_OVERRIDE","4.6COMPAT");
-                envMap.put("MESA_GLSL_VERSION_OVERRIDE","460");
+                envMap.put("LIBGL_ES", "3");
+                envMap.put("LIBGL_DRIVERS_PATH", NATIVE_LIB_DIR);
+                if (LOCAL_RENDERER.equals("mesa_gallium_virgl")) {
+                    envMap.put("GALLIUM_DRIVER", "virpipe");
+                    envMap.put("MESA_LOADER_DRIVER_OVERRIDE", "virpipe");
+                    envMap.put("LIBGL_ALWAYS_SOFTWARE", "true");
+                    envMap.put("SWRAST_NO_PRESENT", "true");
+                    envMap.put("MESA_GL_VERSION_OVERRIDE", "4.3");
+                    envMap.put("MESA_GLSL_VERSION_OVERRIDE", "430");
+                } else {
+                    boolean freedreno = LOCAL_RENDERER.equals("mesa_gallium_freedreno");
+                    envMap.put("GALLIUM_DRIVER", freedreno ? "freedreno" : "zink");
+                    envMap.put("MESA_LOADER_DRIVER_OVERRIDE", freedreno ? "kgsl" : "zink");
+
+                    // This is sketch but it fixes a lot of things, if it causes problems we can just undo it.
+                    envMap.put("MESA_GL_VERSION_OVERRIDE", "4.6");
+                    envMap.put("MESA_GLSL_VERSION_OVERRIDE", "460");
+
+                    if (Tools.shouldUseUBWC()) envMap.put("FD_DEV_FEATURES", "enable_tp_ubwc_flag_hint=1"); // Turnip fix for OneUI rendering issues
+                }
+
                 // Don't use with Zink, it also does the same thing.
                 Tools.useSFPEW = false;
             }
@@ -557,9 +572,10 @@ public class JREUtils {
             case "opengles2_5":
             case "opengles3":
                 renderLibrary = "libng_gl4es.so"; break;
-            case "vulkan_zink": renderLibrary = "libOSMesa.so"; break;
             case "opengles_mobileglues": renderLibrary = "libmobileglues.so"; break;
-            case "opengles3_desktopgl_zink_kopper": renderLibrary = "libglxshim.so"; break;
+            case "mesa_gallium_zink":
+            case "mesa_gallium_virgl":
+            case "mesa_gallium_freedreno": renderLibrary = "libglxshim.so"; break;
             case "opengles3_ltw" : renderLibrary = "libltw.so"; break;
             case "opengles_system_gles" : return null; // Literally nothing, this is for system GLES.
             default:
@@ -578,6 +594,9 @@ public class JREUtils {
         }
 
         if (!dlopen(renderLibrary) && !dlopen(findInLdLibPath(renderLibrary))) {
+            if (LOCAL_RENDERER.startsWith("mesa_gallium_")) {
+                throw new IllegalStateException("Failed to load Mesa renderer " + LOCAL_RENDERER);
+            }
             Log.e("RENDER_LIBRARY","Failed to load renderer " + renderLibrary + ". Falling back to SFPEW/MobileGlues");
             LOCAL_RENDERER = "opengles_mobileglues";
             renderLibrary = "libmobileglues.so";

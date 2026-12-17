@@ -10,8 +10,8 @@
 #include <unistd.h>
 
 #include <EGL/egl.h>
-#include <GL/osmesa.h>
-#include "ctxbridges/osmesa_loader.h"
+#include "ctxbridges/renderer_config.h"
+#include "ctxbridges/virgl_bridge.h"
 #include <androidnsbypass/nsbypass_t.h>
 #include <androidnsbypass/nsbypass.h>
 #ifdef GLES_TEST
@@ -26,7 +26,6 @@
 #include <android/dlext.h>
 #include "utils.h"
 #include "ctxbridges/bridge_tbl.h"
-#include "ctxbridges/osm_bridge.h"
 
 #define GLFW_CLIENT_API 0x22001
 /* Consider GLFW_NO_API as Vulkan API */
@@ -39,47 +38,15 @@
 #define ABI_COMPAT __attribute__((unused))
 
 
-struct PotatoBridge {
-
-    /* EGLContext */ void* eglContext;
-    /* EGLDisplay */ void* eglDisplay;
-    /* EGLSurface */ void* eglSurface;
-/*
-    void* eglSurfaceRead;
-    void* eglSurfaceDraw;
-*/
-};
-EGLConfig config;
-struct PotatoBridge potatoBridge;
-
 #include "ctxbridges/egl_loader.h"
-#include "ctxbridges/osmesa_loader.h"
-
-#define RENDERER_GL4ES 1
-#define RENDERER_VK_ZINK 2
-#define RENDERER_VULKAN 4
 
 EXTERNAL_API void pojavTerminate() {
     printf("EGLBridge: Terminating\n");
 
-    switch (pojav_environ->config_renderer) {
-        case RENDERER_GL4ES: {
-            eglMakeCurrent_p(potatoBridge.eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-            eglDestroySurface_p(potatoBridge.eglDisplay, potatoBridge.eglSurface);
-            eglDestroyContext_p(potatoBridge.eglDisplay, potatoBridge.eglContext);
-            eglTerminate_p(potatoBridge.eglDisplay);
-            eglReleaseThread_p();
-
-            potatoBridge.eglContext = EGL_NO_CONTEXT;
-            potatoBridge.eglDisplay = EGL_NO_DISPLAY;
-            potatoBridge.eglSurface = EGL_NO_SURFACE;
-        } break;
-
-            //case RENDERER_VIRGL:
-        case RENDERER_VK_ZINK: {
-            // Nothing to do here
-        } break;
-    }
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        virglEglTerminate();
+    else if (pojav_environ->mesa || pojav_environ->config_renderer == RENDERER_GL4ES)
+        gl_terminate();
 }
 
 JNIEXPORT void JNICALL Java_net_kdt_pojavlaunch_utils_JREUtils_setupBridgeWindow(JNIEnv* env, ABI_COMPAT jclass clazz, jobject surface) {
@@ -94,7 +61,9 @@ Java_net_kdt_pojavlaunch_utils_JREUtils_releaseBridgeWindow(ABI_COMPAT JNIEnv *e
 }
 
 EXTERNAL_API void* pojavGetCurrentContext() {
-    return br_get_current();
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglGetCurrentContext();
+    return br_get_current ? br_get_current() : NULL;
 }
 
 static void *g_vulkan_ptr = NULL;
@@ -154,32 +123,56 @@ void load_vulkan() {
     set_vulkan_ptr(vulkan_ptr);
 }
 
-int pojavInitOpenGL() {
-    // Only affects GL4ES as of now
-    const char *forceVsync = getenv("FORCE_VSYNC");
-    if (strcmp(forceVsync, "true") == 0)
-        pojav_environ->force_vsync = true;
+int pojavConfigureRenderer(void) {
+    if (pojav_environ->renderer_configured) return 0;
 
-    // NOTE: Override for now.
     const char *renderer = getenv("AMETHYST_RENDERER");
-    if (strncmp("opengles", renderer, 8) == 0) {
+    if (!renderer) return -1;
+
+    pojav_environ->mesa = false;
+    pojav_environ->desktop_gl = false;
+    pojav_environ->zink = false;
+
+    if (!strcmp(renderer, "mesa_gallium_zink")) {
+        pojav_environ->config_renderer = RENDERER_MESA_GALLIUM_ZINK;
+        pojav_environ->mesa = pojav_environ->desktop_gl = pojav_environ->zink = true;
+        setenv("GALLIUM_DRIVER", "zink", 1);
+        setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 0);
+    } else if (!strcmp(renderer, "mesa_gallium_virgl")) {
+        pojav_environ->config_renderer = RENDERER_MESA_GALLIUM_VIRGL;
+        pojav_environ->mesa = pojav_environ->desktop_gl = true;
+        setenv("GALLIUM_DRIVER", "virpipe", 1);
+        setenv("MESA_LOADER_DRIVER_OVERRIDE", "virpipe", 0);
+    } else if (!strcmp(renderer, "mesa_gallium_freedreno")) {
+        pojav_environ->config_renderer = RENDERER_MESA_GALLIUM_FREEDRENO;
+        pojav_environ->mesa = pojav_environ->desktop_gl = true;
+        setenv("GALLIUM_DRIVER", "freedreno", 1);
+        setenv("MESA_LOADER_DRIVER_OVERRIDE", "kgsl", 0);
+    } else if (!strncmp(renderer, "opengles", 8)) {
         pojav_environ->config_renderer = RENDERER_GL4ES;
-        if (!strcmp(renderer, "opengles3_desktopgl_zink_kopper")) {
-            load_vulkan();
-            setenv("GALLIUM_DRIVER", "zink", 1);
-            setenv("MESA_ANDROID_NO_KMS_SWRAST", "1", 1);
-            setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", true);
-        }
-        set_gl_bridge_tbl();
-    } else if (strcmp(renderer, "vulkan_zink") == 0) {
-        pojav_environ->config_renderer = RENDERER_VK_ZINK;
-        load_vulkan();
-        setenv("GALLIUM_DRIVER","zink",1);
-        set_osm_bridge_tbl();
-    } else printf("EGLBridge: Renderer was not configured as a bridge. Consider adding \"opengles\" to the start of renderer name if it crashes");
-    if(br_init()) {
-        br_setup_window();
+    } else {
+        fprintf(stderr, "EGLBridge: unsupported renderer: %s\n", renderer);
+        return -1;
     }
+    const char *forceVsync = getenv("FORCE_VSYNC");
+    pojav_environ->force_vsync = forceVsync && !strcmp(forceVsync, "true");
+    pojav_environ->renderer_configured = true;
+    return 0;
+}
+
+int pojavInitOpenGL() {
+    if (pojavConfigureRenderer() != 0) return -1;
+
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglInit() ? 0 : -1;
+
+    if (pojav_environ->zink && !maybe_load_vulkan()) return -1;
+
+    set_gl_bridge_tbl();
+
+    if (!br_init()) return -1;
+
+    br_setup_window();
     return 0;
 }
 
@@ -196,7 +189,7 @@ EXTERNAL_API int pojavInit() {
     pojav_environ->savedHeight = ANativeWindow_getHeight(pojav_environ->pojavWindow);
     ANativeWindow_setBuffersGeometry(pojav_environ->pojavWindow,pojav_environ->savedWidth,pojav_environ->savedHeight,AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM);
     updateMonitorSize(pojav_environ->savedWidth, pojav_environ->savedHeight);
-    pojavInitOpenGL();
+    if (pojavInitOpenGL() != 0) return 0;
     return 1;
 }
 
@@ -209,12 +202,9 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             // pojavInitVulkan();
             break;
         case GLFW_OPENGL_API: {
-            const char *renderer = getenv("AMETHYST_RENDERER");
-            if (strncmp(renderer, "opengles", 8) == 0) {
-                pojav_environ->config_renderer = RENDERER_GL4ES;
-            } else if (strcmp(renderer, "vulkan_zink") == 0) {
-                pojav_environ->config_renderer = RENDERER_VK_ZINK;
-            }
+            if (pojav_environ->config_renderer == RENDERER_VULKAN)
+                pojav_environ->renderer_configured = false;
+            pojavConfigureRenderer();
             /* Nothing to do: initialization is called in pojavCreateContext */
             // pojavInitOpenGL();
             break;
@@ -226,25 +216,31 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
 }
 
 EXTERNAL_API void pojavSwapBuffers() {
-    br_swap_buffers();
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        virglEglSwapBuffers();
+    else if (br_swap_buffers) br_swap_buffers();
 }
 
 
 EXTERNAL_API void pojavMakeCurrent(void* window) {
-    br_make_current((basic_render_window_t*)window);
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        virglEglMakeCurrent(window);
+    else if (br_make_current) br_make_current((basic_render_window_t*)window);
 }
 
 EXTERNAL_API void* pojavCreateContext(void* contextSrc) {
     if (pojav_environ->config_renderer == RENDERER_VULKAN) {
         return (void *) pojav_environ->pojavWindow;
     }
-    return br_init_context((basic_render_window_t*)contextSrc);
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        return virglEglCreateContext(contextSrc);
+    return br_init_context ? br_init_context((basic_render_window_t*)contextSrc) : NULL;
 }
 
 void* maybe_load_vulkan() {
     // We use the env var because
     // 1. it's easier to do that
-    // 2. it won't break if something will try to load vulkan and osmesa simultaneously
+    // 2. all Vulkan clients must share the same loader instance
     if(getenv("VULKAN_PTR") == NULL) load_vulkan();
     return (void*) strtoul(getenv("VULKAN_PTR"), NULL, 0x10);
 }
@@ -256,6 +252,8 @@ Java_org_lwjgl_vulkan_VK_getVulkanDriverHandle(ABI_COMPAT JNIEnv *env, ABI_COMPA
 }
 
 EXTERNAL_API void pojavSwapInterval(int interval) {
-    br_swap_interval(interval);
+    if (pojav_environ->config_renderer == RENDERER_MESA_GALLIUM_VIRGL)
+        virglEglSwapInterval(interval);
+    else if (br_swap_interval) br_swap_interval(interval);
 }
 

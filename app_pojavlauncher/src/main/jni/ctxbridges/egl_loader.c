@@ -6,6 +6,8 @@
 #include <string.h>
 #include "egl_loader.h"
 #include "loader_dlopen.h"
+#include "environ/environ.h"
+#include "renderer_config.h"
 
 EGLBoolean (*eglMakeCurrent_p) (EGLDisplay dpy, EGLSurface draw, EGLSurface read, EGLContext ctx);
 EGLBoolean (*eglDestroyContext_p) (EGLDisplay dpy, EGLContext ctx);
@@ -34,9 +36,13 @@ __eglMustCastToProperFunctionPointerType (*eglGetProcAddress_p) (const char *pro
 struct android_namespace_t* app_escapeNs;
 
 bool dlsym_EGL() {
+    static bool ready;
+    if (ready) return true;
+    if (pojavConfigureRenderer() != 0) return false;
+    if (pojav_environ->zink && !maybe_load_vulkan()) return false;
     char* gles = getenv("LIBGL_GLES");
-    char* eglName = (strncmp(gles ? gles : "", "libGLESv2_angle.so", 18) == 0) ? "libEGL_angle.so" : getenv("POJAVEXEC_EGL");
-    void* dl_handle = loader_dlopen(eglName,"libEGL.so", RTLD_LOCAL|RTLD_LAZY);
+    char* eglName = !pojav_environ->mesa && (strncmp(gles ? gles : "", "libGLESv2_angle.so", 18) == 0) ? "libEGL_angle.so" : getenv("POJAVEXEC_EGL");
+    void* dl_handle = loader_dlopen(eglName, pojav_environ->mesa ? NULL : "libEGL.so", RTLD_LOCAL|RTLD_LAZY);
     if(dl_handle == NULL) return false;
     eglGetProcAddress_p = dlsym(dl_handle, "eglGetProcAddress");
     if(eglGetProcAddress_p == NULL) {
@@ -62,10 +68,17 @@ bool dlsym_EGL() {
     eglTerminate_p = (void*) eglGetProcAddress_p("eglTerminate");
     eglGetCurrentSurface_p = (void*) eglGetProcAddress_p("eglGetCurrentSurface");
     eglQuerySurface_p = (void*) eglGetProcAddress_p("eglQuerySurface");
-    return true;
+    ready = eglBindAPI_p && eglChooseConfig_p && eglCreateContext_p && eglMakeCurrent_p &&
+            eglInitialize_p && eglGetDisplay_p && eglSwapBuffers_p && eglGetError_p &&
+            eglGetConfigAttrib_p && eglCreateWindowSurface_p && eglCreatePbufferSurface_p &&
+            eglDestroyContext_p && eglDestroySurface_p && eglGetCurrentContext_p &&
+            eglGetCurrentSurface_p && eglQuerySurface_p && eglSwapInterval_p &&
+            eglTerminate_p && eglReleaseThread_p;
+    return ready;
 }
 
 __attribute__((visibility("default")))
 void *getProcAddress(const char* procname){
+    if (!dlsym_EGL()) return NULL;
     return eglGetProcAddress_p(procname);
 }

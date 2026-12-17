@@ -139,7 +139,7 @@ void *custom_dlsym(void *handle, const char *symbol) {
         }
     }
     BYTEHOOK_POP_STACK();
-    return result;
+    return sdl_mesa_resolve(symbol, result);
 }
 
 void create_dlopen_hooks(bytehook_hook_all_t bytehook_hook_all_p) {

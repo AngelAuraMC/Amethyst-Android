@@ -29,9 +29,9 @@ LOCAL_SRC_FILES := \
     egl_bridge.c \
     ctxbridges/loader_dlopen.c \
     ctxbridges/gl_bridge.c \
-    ctxbridges/osm_bridge.c \
+    ctxbridges/virgl_egl_bridge.c \
+    ctxbridges/virgl_server.c \
     ctxbridges/egl_loader.c \
-    ctxbridges/osmesa_loader.c \
     ctxbridges/swap_interval_no_egl.c \
     environ/environ.c \
     jvm_hooks/emui_iterator_fix_hook.c \

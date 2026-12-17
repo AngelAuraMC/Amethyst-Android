@@ -34,8 +34,9 @@ void* loader_dlopen(char* primaryName, char* secondaryName, int flags) {
     if(secondaryName == NULL) goto dl_error;
 
     secondary:
+    if (secondaryName == NULL) return NULL;
     dl_handle = dlopen(secondaryName, flags);
-    if(dl_handle == NULL) goto dl_error;
+    if(dl_handle != NULL) return dl_handle;
     // Fallback to nsbypass if it didn't work
     if (!app_escapeNs) {
         app_escapeNs = private_create_namespace(
