@@ -1,165 +1,540 @@
-<h1 align="center">Angel Aura Amethyst</h1>
 
-<img src="https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/app_pojavlauncher/src/main/assets/amethyst.png" align="left" width="130" height="130" alt="Amethyst logo">
+package com.fafa.launcher
 
-[![Android CI](https://github.com/AngelAuraMC/Amethyst-Android/workflows/Android%20CI/badge.svg)](https://github.com/AngelAuraMC/Amethyst-Android/actions)
-[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/AngelAuraMC/Amethyst-Android)](https://github.com/AngelAuraMC/Amethyst-Android/actions)
-[![Crowdin](https://badges.crowdin.net/pojavlauncher/localized.svg)](https://crowdin.com/project/pojavlauncher)
-[![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
 
-*From [Boardwalk](https://github.com/zhuowei/Boardwalk)'s ashes and [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)'s ruined reputation, here comes Amethyst!*
+// ==================== COLORS ====================
+val Obsidian = Color(0xFF12121C)
+val StoneDark = Color(0xFF2A2A38)
+val FafaRed = Color(0xFFB71C1C)
+val GrassGreen = Color(0xFF5D9B3E)
 
-Amethyst is a launcher that allows you to play Minecraft: Java Edition on your Android and [iOS](https://github.com/AngelAuraMC/Amethyst-iOS) devices.
+@Composable
+fun FafaTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = GrassGreen, secondary = FafaRed,
+            background = Obsidian, surface = StoneDark,
+            onPrimary = Color.White, onBackground = Color.White, onSurface = Color.White
+        ),
+        content = content
+    )
+}
 
-For more details, check out our [wiki](https://wiki.angelauramc.dev)!
+// ==================== DATA ====================
+data class Item(
+    val name: String,
+    val desc: String,
+    val url: String,
+    val versions: String = "1.20.1",
+    val loader: String = "Fabric",
+    val category: String = ""
+)
 
-## Table of Contents
+object Catalog {
+    val shaders: List<Item> = listOf(
+        "Complementary Reimagined","BSL Shaders","SEUS PTGI","Sildur's Vibrant",
+        "Rethinking Voxels","Photon Shader","MakeUp Ultra Fast","Chocapic13",
+        "Nostalgia Shader","AstraLex","Kappa Shader","Oceano Shaders","Bliss Shader",
+        "Derivative Main","Solas Shader","Vanilla Plus","Continuum","IterationT",
+        "DrDesten's Shader","Rayo's PT","Kali Shader","Nova Shader","Ymir Shader",
+        "Blendium","FastPBR","Lux Shader","Simply Optimized","Insanity Shader",
+        "Wisdom Shader","Aurora Shader","Prism Shader","Fractal Shader","Elegant Shader",
+        "Zephyr Shader","Cascade Shader","Vintage Shader","Lite Shader",
+        "Ultra Fast Shader","Crystal Shader","Eclipse Shader","Dream Shader",
+        "Wonderland Shader","Moonlight Shader","Sunset Shader","Starlight Shader",
+        "Nebula Shader","Pixel Shader","Crisp Shader","Soft Shader","Mystic Shader"
+    ).map {
+        Item(it, "Shader pack · Iris/OptiFine", "https://cdn.modrinth.com/shaders/$it.zip",
+            "1.8–26.3", "Iris/OptiFine", "Shader")
+    }
 
-* [Introduction](#introduction)
-* [Getting Amethyst](#getting-amethyst)
-* [Building](#building)
-    * [Quick Build (Recommended)](#quick-build-recommended)
-    * [Detailed Build](#detailed-build)
-* [Current Status](#current-status)
-* [Known Issues](#known-issues)
-* [FAQ](#faq)
-* [Contributing](#contributing)
-* [Support](#support)
-* [License](#license)
-* [Credits & Dependencies](#credits--dependencies)
-* [Roadmap](#roadmap)
+    val mods: List<Item> = buildList {
+        add(Item("Zoom (Zume)","Zoom mod","https://cdn.modrinth.com/zume.jar","1.16–1.21","Fabric","Utility"))
+        add(Item("Xaero's Minimap","Mini Map","https://cdn.modrinth.com/xaeros-minimap.jar","1.12–1.21","Fabric/Forge","Map"))
+        add(Item("Simple Voice Chat","Voice Chat","https://cdn.modrinth.com/voicechat.jar","1.12–1.21","Fabric/Forge","Multiplayer"))
+        val base = listOf(
+            "Sodium","Lithium","Iris","OptiFabric","Fabric API","Mod Menu",
+            "Cloth Config","JEI","REI","EMI","Mouse Tweaks","Appleskin","Jade","JourneyMap",
+            "Create","Farmer's Delight","Biomes O' Plenty","Terralith","Quark","Alex's Mobs",
+            "Botania","Mekanism","Thermal Expansion","Applied Energistics","Refined Storage",
+            "Tinkers' Construct","Twilight Forest","Backpacks","Waystones","Iron Chests",
+            "Storage Drawers","RFTools","Mystical Agriculture","Pam's HarvestCraft"
+        )
+        base.forEach {
+            add(Item(it, "Popular mod",
+                "https://cdn.modrinth.com/${it.lowercase().replace(" ", "-")}.jar",
+                "1.8–1.21", "Fabric/Forge", "Popular"))
+        }
+        for (i in 1..165) {
+            add(Item("Extra Mod #$i", "Community mod",
+                "https://cdn.modrinth.com/mod-extra-$i.jar",
+                "1.12–1.21", "Fabric", "Extra"))
+        }
+    }
 
-## Introduction
+    val resourcePacks: List<Item> = buildList {
+        val base = listOf(
+            "Faithful 32x","Faithful 64x","PureBDcraft","John Smith Legacy",
+            "Sphax","Dandelion","Bare Bones","Plastic","Soartex Fanver","Lithos",
+            "DokuCraft","oCd","Mizuno's 16 Craft","Isabella","Stay True","Patrix",
+            "Excalibur","Wolfhound","Radiant Pixels","Better Default"
+        )
+        base.forEach {
+            add(Item(it, "Resource pack",
+                "https://cdn.modrinth.com/${it.lowercase().replace(" ", "-")}.zip",
+                "1.8–1.21", "—", "Resource"))
+        }
+        for (i in 1..185) {
+            add(Item("Resource Pack #$i", "Community pack",
+                "https://cdn.modrinth.com/rp-$i.zip",
+                "1.12–1.21", "—", "Extra"))
+        }
+    }
+}
 
-* Amethyst is a Minecraft: Java Edition launcher for Android and iOS based on [Boardwalk](https://github.com/zhuowei/Boardwalk) and [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)
-* This launcher can launch almost all available Minecraft versions ranging from rd-132211 to 26.3-snapshot-1.
-* Modding via Forge and Fabric are also supported.
-* This repository contains source code for Android. For iOS/iPadOS, check out [Amethyst-iOS](https://github.com/AngelAuraMC/Amethyst-iOS).
+// ==================== DOWNLOAD ====================
+object DownloadManager {
+    private val client = OkHttpClient()
+    private val installed = mutableListOf<Item>()
 
-## Getting Amethyst
+    fun installedItems(): List<Item> = installed
 
-You can get Amethyst via two methods:
+    suspend fun download(ctx: Context, item: Item): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val dir = when (item.category) {
+                "Shader" -> File(ctx.filesDir, "shaderpacks")
+                "Resource" -> File(ctx.filesDir, "resourcepacks")
+                else -> File(ctx.filesDir, "mods")
+            }.apply { mkdirs() }
 
-1. **Releases:** Download the latest prebuilt app from [nightly.link](https://nightly.link/AngelAuraMC/Amethyst-Android/workflows/android/v3_openjdk/app-debug%20%28recommended%29.zip) or select an older version from our [automatic builds](https://github.com/AngelAuraMC/Amethyst-Android/actions).
-2. **Build from Source:** Follow the [building instructions](#building) below.
+            val ext = if (item.url.endsWith(".zip")) "zip" else "jar"
+            val file = File(dir, item.name.replace(" ", "_") + "." + ext)
 
-## Building
+            client.newCall(Request.Builder().url(item.url).build()).execute().use { r ->
+                if (!r.isSuccessful) return@withContext false
+                r.body!!.byteStream().use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                }
+            }
+            installed.add(item)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+}
 
-### Pre-requisites
+// ==================== GAME LAUNCHER ====================
+object GameLauncher {
+    fun launch(version: String, loader: String) {
+        // TODO: أضف نواة ZalithLauncher2 هنا لتشغيل اللعبة فعلياً
+        println("FAFA: launch MC $version ($loader)")
+    }
+}
 
-<details>
+// ==================== MAIN ====================
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            FafaTheme {
+                var screen by remember { mutableStateOf("splash") }
+                when (screen) {
+                    "splash" -> SplashScreen { screen = "home" }
+                    "home" -> HomeScreen(
+                        onPlay = { screen = "play" },
+                        onMods = { screen = "mods" },
+                        onResource = { screen = "resources" },
+                        onShaders = { screen = "shaders" },
+                        onInstall = { screen = "install" },
+                        onSettings = { screen = "settings" },
+                        onSkin = { screen = "skin" }
+                    )
+                    "play" -> PlayScreen { screen = "home" }
+                    "mods" -> ModsScreen { screen = "home" }
+                    "resources" -> ResourceScreen { screen = "home" }
+                    "shaders" -> ShaderScreen { screen = "home" }
+                    "install" -> InstallScreen { screen = "home" }
+                    "settings" -> SettingsScreen(
+                        onBack = { screen = "home" },
+                        onControls = { screen = "controls" },
+                        onAccount = { screen = "account" }
+                    )
+                    "controls" -> ControlsScreen { screen = "settings" }
+                    "account" -> AccountScreen { screen = "settings" }
+                    "skin" -> SkinScreen { screen = "home" }
+                }
+            }
+        }
+    }
+}
 
-<summary>Preparing your build environment</summary>
+// ==================== SPLASH ====================
+@Composable
+fun SplashScreen(onDone: () -> Unit) {
+    LaunchedEffect(Unit) { delay(2500); onDone() }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Image(painterResource(R.drawable.splash_bg), null,
+            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Text("FAFA LAUNCHER", Modifier.align(Alignment.BottomCenter).padding(32.dp),
+            color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
 
-1. ⚠️ Because of an upstream [issue](https://github.com/android/ndk/issues/1400#issuecomment-744620270) with ndk-build, do not clone the repository into any directory whose absolute path contains spaces. Doing so on will result in a build failure.
+// ==================== HOME ====================
+@Composable
+fun HomeScreen(
+    onPlay: () -> Unit, onMods: () -> Unit, onResource: () -> Unit,
+    onShaders: () -> Unit, onInstall: () -> Unit, onSettings: () -> Unit, onSkin: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(Obsidian)) {
+        Text("FAFA LAUNCHER", Modifier.align(Alignment.TopStart).padding(16.dp),
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
 
-2. You must have a JDK installation, [Temurin](https://adoptium.net/temurin/releases) or [OpenJDK](https://openjdk.org/install/) are recommended, and a `JAVA_HOME` system environment variable configured for compiling your builds
+        Row(Modifier.align(Alignment.TopEnd).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Player", color = Color.White, fontSize = 15.sp)
+            Spacer(Modifier.width(8.dp))
+            Image(painterResource(R.drawable.player_head), "head",
+                Modifier.size(48.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        }
 
-</details>
+        Card(Modifier.align(Alignment.Center).size(300.dp, 180.dp)
+            .clickable { onPlay() }, shape = RoundedCornerShape(16.dp)) {
+            Box {
+                Image(painterResource(R.drawable.play_bg), null,
+                    Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                Text("PLAY", Modifier.align(Alignment.Center),
+                    color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
 
-### Quick Build (Recommended)
+        Row(Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallBtn("MODS", onMods)
+            SmallBtn("PACKS", onResource)
+            SmallBtn("SHADERS", onShaders)
+            SmallBtn("INSTALL", onInstall)
+            SmallBtn("SKIN", onSkin)
+        }
+        IconButton(onClick = onSettings,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+            Icon(Icons.Default.Settings, null, tint = Color.White)
+        }
+    }
+}
 
-The easiest way to build Amethyst is to use the pre-built JREs provided by our CI.
+@Composable
+private fun SmallBtn(label: String, onClick: () -> Unit) {
+    Button(onClick = onClick, contentPadding = PaddingValues(8.dp)) {
+        Text(label, fontSize = 11.sp)
+    }
+}
 
-1. Clone the repository: `git clone --recursive https://github.com/AngelAuraMC/Amethyst-Android.git`
-2. Build the launcher: `./gradlew :app_pojavlauncher:assembleDebug` (Use `gradlew.bat` on Windows)
+// ==================== PLAY ====================
+@Composable
+fun PlayScreen(onBack: () -> Unit) {
+    var version by remember { mutableStateOf("1.20.1") }
+    var loader by remember { mutableStateOf("Vanilla") }
 
-The built APK will be located in `app_pojavlauncher/build/outputs/apk/debug/`.
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp))) {
+            Image(painterResource(R.drawable.play_bg), null,
+                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Version", color = Color.White)
+        Dropdown(listOf("1.8.9","1.12.2","1.16.5","1.20.1","1.21.1","26.3"), version) { version = it }
+        Spacer(Modifier.height(12.dp))
+        Text("Loader", color = Color.White)
+        Dropdown(listOf("Vanilla","Fabric","Forge"), loader) { loader = it }
+        Spacer(Modifier.weight(1f))
+        Button(onClick = { GameLauncher.launch(version, loader) },
+            modifier = Modifier.fillMaxWidth().height(64.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = GrassGreen)) {
+            Text("START", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
 
-### Detailed Build
+@Composable
+fun Dropdown(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(selected, color = Color.White)
+        }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { o ->
+                DropdownMenuItem(text = { Text(o) },
+                    onClick = { onSelect(o); open = false })
+            }
+        }
+    }
+}
 
-If you need more control over the build process, follow these steps:
+// ==================== LIBRARY ====================
+@Composable
+fun ModsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var q by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val filtered = Catalog.mods.filter { it.name.contains(q, true) }
 
-1. **Java Runtime Environment (JRE):** Download the `jre8-pojav` artifact from our [CI auto builds](https://github.com/AngelAuraMC/openjdk-build-multiarch/actions), unzip and paste the contents of the downloaded zip into `app_pojavlauncher/src/main/assets/components/jre/`, create the folder if it does not exist.  This package contains pre-built JREs for all supported architectures.  If you need to build the JRE yourself, follow the instructions in the [android-openjdk-build-multiarch](https://github.com/AngelAuraMC/openjdk-build-multiarch) repository.
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("MODS (${Catalog.mods.size})", fontSize = 22.sp, color = Color.White)
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Search") })
+        LazyColumn {
+            items(filtered) { m ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.name, color = Color.White)
+                        Text("${m.versions} · ${m.loader}", fontSize = 11.sp, color = Color.Gray)
+                    }
+                    Button(onClick = { scope.launch { DownloadManager.download(ctx, m) } }) {
+                        Text("DOWNLOAD")
+                    }
+                }
+            }
+        }
+    }
+}
 
-2. **LWJGL:** The build instructions for the custom LWJGL are available over the [LWJGL repository](https://github.com/AngelAuraMC/lwjgl3).
+@Composable
+fun ResourceScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var q by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val filtered = Catalog.resourcePacks.filter { it.name.contains(q, true) }
 
-3. **Language List:** Because languages are auto-added by Crowdin, you need to run the language list generator before building. In the project directory, run:
-   * Linux/macOS:
-     ```bash
-     chmod +x scripts/languagelist_updater.sh
-     bash scripts/languagelist_updater.sh
-     ```
-   * Windows:
-     ```batch
-     scripts\languagelist_updater.bat
-     ```
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("RESOURCE PACKS (${Catalog.resourcePacks.size})", fontSize = 22.sp, color = Color.White)
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Search") })
+        LazyColumn {
+            items(filtered) { m ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.name, color = Color.White)
+                        Text(m.versions, fontSize = 11.sp, color = Color.Gray)
+                    }
+                    Button(onClick = { scope.launch { DownloadManager.download(ctx, m) } }) {
+                        Text("DOWNLOAD")
+                    }
+                }
+            }
+        }
+    }
+}
 
-4. **Build GLFW stub:** `./gradlew :jre_lwjgl3glfw:build`
+@Composable
+fun ShaderScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var q by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val filtered = Catalog.shaders.filter { it.name.contains(q, true) }
 
-5. **Build the launcher:** `./gradlew :app_pojavlauncher:assembleDebug` (Replace `gradlew` with `gradlew.bat` on Windows).
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("SHADERS (${Catalog.shaders.size})", fontSize = 22.sp, color = Color.White)
+        OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Search") })
+        LazyColumn {
+            items(filtered) { m ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.name, color = Color.White)
+                        Text("${m.versions} · ${m.loader}", fontSize = 11.sp, color = Color.Gray)
+                    }
+                    Button(onClick = { scope.launch { DownloadManager.download(ctx, m) } }) {
+                        Text("DOWNLOAD")
+                    }
+                }
+            }
+        }
+    }
+}
 
-## Current Status
+// ==================== INSTALL ====================
+@Composable
+fun InstallScreen(onBack: () -> Unit) {
+    val items = DownloadManager.installedItems()
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("INSTALLED (${items.size})", fontSize = 22.sp, color = Color.White)
+        if (items.isEmpty()) Text("Nothing downloaded yet.", color = Color.Gray)
+        LazyColumn {
+            items(items) { i ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(i.name, Modifier.weight(1f), color = Color.White)
+                    Text(i.category, fontSize = 11.sp, color = Color.Gray)
+                }
+            }
+        }
+    }
+}
 
-* [x] OpenJDK 8 Mobile port: ARM32, ARM64, x86, x86_64
-* [x] OpenJDK 17 Mobile port: ARM32, ARM64, x86, x86_64
-* [x] OpenJDK 21 Mobile port: ARM32, ARM64, x86, x86_64
-* [x] Headless mod installer
-* [x] Mod installer with GUI
-* [x] OpenGL in OpenJDK environment
-* [x] OpenAL (works on most devices)
-* [x] Support for Minecraft 1.12.2 and below
-* [x] Support for Minecraft 1.13 and above
-* [x] Support for Minecraft 1.17 (22w13a) and above
-* [x] Game surface zooming
-* [x] New input pipe rewritten to native code
-* [x] Rewritten entire controls system
-* [ ] More to come!
+// ==================== SETTINGS ====================
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onControls: () -> Unit, onAccount: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("SETTINGS", fontSize = 24.sp, color = Color.White)
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onControls, Modifier.fillMaxWidth().height(56.dp)) {
+            Text("CONTROLS", fontSize = 18.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onAccount, Modifier.fillMaxWidth().height(56.dp)) {
+            Text("ACCOUNT", fontSize = 18.sp)
+        }
+    }
+}
 
-## Known Issues
+// ==================== CONTROLS ====================
+private val controlsItems = listOf(
+    "MCPE (Default)",
+    "GoyControl",
+    "Layout Editor & Preset Profiles",
+    "Customize Controls",
+    "Preset Selector",
+    "Copy Preset",
+    "Edit Preset Name & Description",
+    "Export Active Control Preset (JSON)",
+    "Camera Look & Aiming Sensitivity"
+)
 
-See our [issue tracker](https://github.com/AngelAuraMC/Amethyst-Android/issues) for a list of known issues and their current status.
+@Composable
+fun ControlsScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("CONTROLS", fontSize = 24.sp, color = Color.White)
+        LazyColumn {
+            items(controlsItems) { c ->
+                ListItem(headlineContent = { Text(c, color = Color.White) })
+            }
+        }
+    }
+}
 
-## FAQ
+// ==================== ACCOUNT ====================
+@Composable
+fun AccountScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var offlineName by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(listOf<String>()) }
 
-See our [wiki](https://wiki.angelauramc.dev/) for more information.
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("ACCOUNT", fontSize = 24.sp, color = Color.White)
+        Spacer(Modifier.height(12.dp))
 
-## Contributing
+        Button(onClick = {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://login.live.com")))
+        }, Modifier.fillMaxWidth()) { Text("Microsoft") }
 
-Contributions are welcome! We welcome any type of contribution, not only code. For example, you can help improve the [wiki](https://github.com/AngelAuraMC/angelauramc.github.io/), contribute to the [translations](https://crowdin.com/project/pojavlauncher), or submit bug reports and feature requests.
+        Spacer(Modifier.height(8.dp))
 
-Any code change should be submitted as a pull request. The description should explain what the code does and give steps to execute it.
+        Button(onClick = {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://ely.by")))
+        }, Modifier.fillMaxWidth()) { Text("Ely.by") }
 
-## Support
+        Spacer(Modifier.height(8.dp))
 
-For support, please join our [Discord server](https://discord.gg/5ptqkyZxEy).
+        OutlinedTextField(offlineName, { offlineName = it }, Modifier.fillMaxWidth(),
+            label = { Text("Offline Username") })
 
-## License
+        Button(onClick = {
+            if (offlineName.isNotBlank()) saved = saved + offlineName
+        }, Modifier.fillMaxWidth()) { Text("Use Offline") }
 
-Amethyst is licensed under [GNU LGPLv3](https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/LICENSE).
+        Spacer(Modifier.height(12.dp))
+        Text("Saved Accounts", color = Color.White)
+        saved.forEach { Text("• $it", color = Color.White) }
+    }
+}
 
-## Credits & Dependencies
+// ==================== SKIN ====================
+@Composable
+fun SkinScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var skinPath by remember { mutableStateOf<String?>(null) }
+    var capePath by remember { mutableStateOf<String?>(null) }
 
-* [Boardwalk](https://github.com/zhuowei/Boardwalk) (JVM Launcher): Unknown License/[Apache License 2.0](https://github.com/zhuowei/Boardwalk/blob/master/LICENSE) or GNU GPLv2.
-* [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher): [GLGPL](https://github.com/PojavLauncherTeam/PojavLauncher/blob/v3_openjdk/LICENSE)
-* Android Support Libraries: [Apache License 2.0](https://android.googlesource.com/platform/prebuilts/maven_repo/android/+/master/NOTICE.txt).
-* [GL4ES](https://github.com/AngelAuraMC/gl4es): [MIT License](https://github.com/ptitSeb/gl4es/blob/master/LICENSE).
-* [MobileGlues](https://github.com/MobileGL-Dev/MobileGlues): [LGPL-2.1 License](https://github.com/MobileGL-Dev/MobileGlues/blob/dev-es/LICENSE).
-* [Krypton Wrapper](https://github.com/BZLZHH/NG-GL4ES): [MIT License](https://github.com/BZLZHH/NG-GL4ES/blob/main/LICENSE)
-* [ANGLE](https://chromium.googlesource.com/angle/angle): [All Rights Reserved](app_pojavlauncher/src/main/assets/licenses/ANGLE_LICENSE).
-* [OpenJDK](https://github.com/AngelAuraMC/openjdk-multiarch-jdk8u): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html).
-* [LWJGL3](https://github.com/AngelAuraMC/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md).
-* [LWJGLX](https://github.com/AngelAuraMC/lwjglx) (LWJGL2 API compatibility layer for LWJGL3): unknown license.
-* [Mesa 3D Graphics Library](https://gitlab.freedesktop.org/mesa/mesa): [MIT License](https://docs.mesa3d.org/license.html).
-* [bhook](https://github.com/bytedance/bhook) (Used for exit code trapping): [MIT license](https://github.com/bytedance/bhook/blob/main/LICENSE).
-* [libepoxy](https://github.com/anholt/libepoxy): [MIT License](https://github.com/anholt/libepoxy/blob/master/COPYING).
-* [virglrenderer](https://github.com/AngelAuraMC/virglrenderer): [MIT License](https://gitlab.freedesktop.org/virgl/virglrenderer/-/blob/master/COPYING).
-* [OpenAL-Soft](https://github.com/kcat/openal-soft): [GNU GPLv2](app_pojavlauncher/src/main/assets/licenses/OPENAL-SOFT_GPL2)
-  * [oboe](https://github.com/google/oboe): [Apache License 2.0](app_pojavlauncher/src/main/assets/licenses/OBOE_APACHE2).
-  * [pfffft](https://bitbucket.org/jpommier/pffft/src/master/): [ARR](app_pojavlauncher/src/main/assets/licenses/PFFFT_LICENSE)
-* [SDL3](https://github.com/libsdl-org/SDL): [zlib License](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt)
-* [sdl2-compat](https://github.com/libsdl-org/sdl2-compat): [zlib License](https://github.com/libsdl-org/sdl2-compat/blob/main/LICENSE.txt)
-* Thanks to [MCHeads](https://mc-heads.net) for providing Minecraft avatars.
+    val pickSkin = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = r.data?.data ?: return@rememberLauncherForActivityResult
+            val f = File(ctx.filesDir, "skin.png")
+            ctx.contentResolver.openInputStream(uri)!!.use { i ->
+                f.outputStream().use { i.copyTo(it) }
+            }
+            skinPath = f.absolutePath
+        }
+    }
+    val pickCape = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = r.data?.data ?: return@rememberLauncherForActivityResult
+            val f = File(ctx.filesDir, "cape.png")
+            ctx.contentResolver.openInputStream(uri)!!.use { i ->
+                f.outputStream().use { i.copyTo(it) }
+            }
+            capePath = f.absolutePath
+        }
+    }
 
-## Roadmap
+    Column(Modifier.fillMaxSize().background(Obsidian).padding(16.dp)) {
+        Text("SKIN & CAPE", fontSize = 24.sp, color = Color.White)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = {
+            pickSkin.launch(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" })
+        }, Modifier.fillMaxWidth()) { Text("Import Skin (PNG)") }
+        skinPath?.let { Text("Skin: $it", fontSize = 11.sp, color = Color.Gray) }
 
-We are currently focusing on:
-
-* Exploring new rendering technologies.
-
-Future plans include:
-
-* Improving stability and performance.
-* Enhancing the mod installation experience.
-
-We welcome community feedback and suggestions for our roadmap.  Please feel free to open a feature request in our [issue tracker](https://github.com/AngelAuraMC/Amethyst-Android/issues).
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = {
+            pickCape.launch(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" })
+        }, Modifier.fillMaxWidth()) { Text("Import Cape (PNG)") }
+        capePath?.let { Text("Cape: $it", fontSize = 11.sp, color = Color.Gray) }
+    }
+}
