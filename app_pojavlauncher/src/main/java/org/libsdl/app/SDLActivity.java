@@ -389,6 +389,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         if (mTextEdit == null) return;
 
         mTextEdit.setInputType(TYPE_CLASS_TEXT | TYPE_TEXT_VARIATION_NORMAL);
+        mTextEdit.setFocusable(true);
+        mTextEdit.setFocusableInTouchMode(true);
 
         mTextEdit.setVisibility(View.VISIBLE);
         mTextEdit.requestFocus();
@@ -401,14 +403,18 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
     }
     public static void disableSDLEditKeyboard(){
+        if (mTextEdit == null) return;
         mTextEdit.setLayoutParams(new FrameLayout.LayoutParams(0, 0));
+        mTextEdit.setFocusable(false);
+        mTextEdit.setFocusableInTouchMode(false);
+        mTextEdit.clearFocus();
 
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(mTextEdit.getWindowToken(), 0);
 
         onNativeScreenKeyboardHidden();
 
-        mSurface.requestFocus();
+        if (mLayout != null) mLayout.requestFocus();
     }
 
 
@@ -1036,13 +1042,16 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                     // Setting the View's sizes to 0 is similar to GONE but without the flicker.
                     // The sizes will be set to useful values when the keyboard is shown again.
                     mTextEdit.setLayoutParams(new FrameLayout.LayoutParams(0, 0));
+                    mTextEdit.setFocusable(false);
+                    mTextEdit.setFocusableInTouchMode(false);
+                    mTextEdit.clearFocus();
 
                     InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
                     imm.hideSoftInputFromWindow(mTextEdit.getWindowToken(), 0);
 
                     onNativeScreenKeyboardHidden();
 
-                    mSurface.requestFocus();
+                    if (mLayout != null) mLayout.requestFocus();
                 }
                 break;
             case COMMAND_SET_KEEP_SCREEN_ON:
@@ -1512,6 +1521,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                 mTextEdit.setLayoutParams(params);
             }
             mTextEdit.setInputType(input_type);
+            mTextEdit.setFocusable(true);
+            mTextEdit.setFocusableInTouchMode(true);
 
             mTextEdit.setVisibility(View.VISIBLE);
             mTextEdit.requestFocus();
