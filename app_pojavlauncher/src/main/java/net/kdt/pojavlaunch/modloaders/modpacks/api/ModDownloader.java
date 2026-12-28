@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 
 import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.utils.DownloadUtils;
+import net.kdt.pojavlaunch.utils.FileUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -40,7 +41,14 @@ public class ModDownloader {
     public void submitDownload(int fileSize, String relativePath, @Nullable String downloadHash, String... url) {
         if(mUseFileCount) mTotalSize += 1;
         else mTotalSize += fileSize;
-        mDownloadPool.execute(new DownloadTask(url, new File(mDestinationDirectory, relativePath), downloadHash));
+        File destination;
+        try {
+            destination = FileUtils.resolveWithinDirectory(mDestinationDirectory, relativePath);
+        } catch (IOException e) {
+            downloadFailed(e);
+            return;
+        }
+        mDownloadPool.execute(new DownloadTask(url, destination, downloadHash));
     }
 
     public void submitDownload(FileInfoProvider infoProvider) {
@@ -96,7 +104,8 @@ public class ModDownloader {
                 FileInfo fileInfo = mFileInfoProvider.getFileInfo();
                 if(fileInfo == null) return;
                 new DownloadTask(new String[]{fileInfo.url},
-                        new File(mDestinationDirectory, fileInfo.relativePath), fileInfo.sha1).run();
+                        FileUtils.resolveWithinDirectory(mDestinationDirectory, fileInfo.relativePath),
+                        fileInfo.sha1).run();
             }catch (IOException e) {
                 downloadFailed(e);
             }

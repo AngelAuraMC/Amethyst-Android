@@ -80,4 +80,31 @@ public class FileUtils {
         if(parentFile == null) throw new IOException("targetFile does not have a parent");
         ensureDirectory(parentFile);
     }
+
+    /**
+     * Resolve a relative path inside a base directory, rejecting ".."
+     * segments that would escape the base directory. A leading "/" is
+     * resolved relative to the base directory, as File(parent, child)
+     * already did for existing callers.
+     * The relative path typically comes from an untrusted source such as a
+     * modpack archive entry or a modpack index file, so it must never be
+     * allowed to write outside the instance directory.
+     * @param baseDirectory the directory the result must stay inside
+     * @param relativePath the untrusted relative path to resolve
+     * @return the canonical target file inside baseDirectory
+     * @throws IOException if the path is empty or escapes baseDirectory
+     */
+    public static File resolveWithinDirectory(File baseDirectory, String relativePath) throws IOException {
+        if(relativePath == null || relativePath.isEmpty()) {
+            throw new IOException("Empty relative path");
+        }
+        File base = baseDirectory.getCanonicalFile();
+        File target = new File(base, relativePath).getCanonicalFile();
+        String basePath = base.getPath();
+        String basePrefix = basePath.endsWith(File.separator) ? basePath : basePath + File.separator;
+        if(!target.getPath().startsWith(basePrefix)) {
+            throw new IOException("Path escapes destination directory: " + relativePath);
+        }
+        return target;
+    }
 }
