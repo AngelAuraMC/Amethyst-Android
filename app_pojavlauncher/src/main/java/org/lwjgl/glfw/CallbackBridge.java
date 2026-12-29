@@ -1,5 +1,7 @@
 package org.lwjgl.glfw;
 
+import static net.kdt.pojavlaunch.customcontrols.gamepad.direct.GamepadKeycodes.GLFW_REAPEAT;
+
 import net.kdt.pojavlaunch.*;
 import net.kdt.pojavlaunch.customcontrols.gamepad.direct.DirectGamepadEnableHandler;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
@@ -7,6 +9,7 @@ import net.kdt.pojavlaunch.prefs.LauncherPreferences;
 import android.content.*;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.SparseArray;
 import android.view.Choreographer;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -71,6 +74,11 @@ public class CallbackBridge {
             SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, deltaX, deltaY, true);
     }
 
+    // X11 defaults: https://wiki.archlinux.org/title/Xorg/Keyboard_configuration#Using_xset
+    private static final long INITIAL_REPEAT_DELAY_MS = 660;
+    private static final long REPEAT_INTERVAL_MS = 50;
+    private static final SparseArray<Runnable> ACTIVE_REPEATS = new SparseArray<>();
+
     /**
      * Sends keycodes if keycode is populated. Used for in-game controls.
      * Sends character if keychar is populated. Used for chat and text input.
@@ -83,26 +91,41 @@ public class CallbackBridge {
      * @param isDown If its being pressed down or not. 1 is true.
      */
     public static void sendKeycode(int keycode, char keychar, int scancode, int modifiers, boolean isDown) {
-        // TODO CHECK: This may cause input issue, not receive input!
-        if(keycode != 0)  nativeSendKey(keycode,scancode,isDown ? 1 : 0, modifiers);
-        // Only controlmaps goes through here, that means we need to block ISOControl or else
-        // Minecraft tries to type :TAB: as a character in chat, fails, and then ignores the key,
-        // breaking the tab autofill function in old versions. (like 1.12.2, 1.8.9).
-        if(isDown && !Character.isISOControl(keychar)) {
-            nativeSendCharMods(keychar,modifiers);
-            nativeSendChar(keychar);
-        }
         if (!MinecraftGLSurface.sdlEnabled) return;
+        Runnable old = ACTIVE_REPEATS.get(keycode);
+        if (old != null) {
+            Tools.MAIN_HANDLER.removeCallbacks(old);
+        }
         if (isDown) {
             if (keycode > 0) {
+                nativeSendKey(keycode,scancode, 1, modifiers);
                 SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+                Runnable repeatKeys = new Runnable() {
+                    @Override
+                    public void run() {
+                        nativeSendKey(keycode, scancode, GLFW_REAPEAT, modifiers);
+                        SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+                        Tools.MAIN_HANDLER.postDelayed(this, REPEAT_INTERVAL_MS);
+                    }
+                };
+                ACTIVE_REPEATS.put(keycode, repeatKeys);
+                Tools.MAIN_HANDLER.postDelayed(repeatKeys, INITIAL_REPEAT_DELAY_MS);
             }
             if (keychar != '\0' && !Character.isISOControl(keychar)
                     && (modifiers & (LwjglGlfwKeycode.GLFW_MOD_CONTROL | LwjglGlfwKeycode.GLFW_MOD_ALT)) != LwjglGlfwKeycode.GLFW_MOD_CONTROL) {
                 SDLInputConnection.nativeCommitText(String.valueOf(keychar), 1);
             }
         } else if (keycode > 0) {
+            nativeSendKey(keycode,scancode, 0, modifiers);
             SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode));
+        }
+
+        // Only controlmaps goes through here, that means we need to block ISOControl or else
+        // Minecraft tries to type :TAB: as a character in chat, fails, and then ignores the key,
+        // breaking the tab autofill function in old versions. (like 1.12.2, 1.8.9).
+        if(isDown && !Character.isISOControl(keychar)) {
+            nativeSendCharMods(keychar,modifiers);
+            nativeSendChar(keychar);
         }
         // If not in GUI and pressed a hotbar key, update HotbarView's last index for gesture
         // detection. This is still faulty but should be less so.
